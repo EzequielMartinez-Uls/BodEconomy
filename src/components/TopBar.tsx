@@ -19,6 +19,7 @@ import {
   OfficialActTransaction,
 } from '../services/thermalPrint';
 import { CloudSyncModal } from './CloudSyncModal';
+import { claveGuardada } from '../services/claveControl';
 import { PrintOfficialActModal } from './PrintOfficialActModal';
 import { getLocalTodayStr, extractLocalDateStr } from '../utils/dateUtils';
 
@@ -261,7 +262,8 @@ export const TopBar: React.FC<Props> = ({
           {/* Indicador / Botón de Conexión Nube Supabase */}
           <button
             onClick={() => {
-              if (pendingCount > 0 && onForceSyncClick) {
+              // Sin clave de Control guardada se abre la ventana para escribirla (sin ella nada sube).
+              if (pendingCount > 0 && onForceSyncClick && claveGuardada()) {
                 onForceSyncClick();
               } else {
                 setCloudModalOpen(true);

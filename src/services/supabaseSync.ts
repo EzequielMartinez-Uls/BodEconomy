@@ -1,5 +1,6 @@
 import { getCategoryLabel } from '../utils/categories';
 import { createClient } from '@supabase/supabase-js';
+import { fetchConClave } from './claveControl';
 import { CashShift, PettyCashShift, PettyCashTransaction, ExpenseCategory, isOpeningPettyCashTx, VendorItem } from '../types';
 import { calculateSpecialPayrollRow } from '../types/payroll';
 import { getLocalTodayStr, getLocalDateTimeStr, extractLocalDateStr } from '../utils/dateUtils';
@@ -12,7 +13,8 @@ if (!SUPABASE_URL || !SUPABASE_ANON_KEY) {
   console.warn('⚠️ Supabase credentials (VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY) are not set in .env.local');
 }
 
-export const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+// Cada pedido lleva la clave de Control: sin ella la base no deja leer ni tocar jornadas y gastos.
+export const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { global: { fetch: fetchConClave } });
 
 /**
  * Mapeo de categorías locales de Bodegón Control hacia categorías del portal web

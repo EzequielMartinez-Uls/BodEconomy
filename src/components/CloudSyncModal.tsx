@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { supabase } from '../services/supabaseSync';
+import { claveGuardada, guardarClaveControl, normalizarClave } from '../services/claveControl';
 import {
   Cloud,
   CheckCircle2,
@@ -10,6 +11,7 @@ import {
   X,
   Activity,
   Zap,
+  KeyRound,
 } from 'lucide-react';
 
 interface Props {
@@ -27,8 +29,39 @@ export const CloudSyncModal: React.FC<Props> = ({ isOpen, onClose, onForceRefres
     shiftsCount?: number;
     expensesCount?: number;
   } | null>(null);
+  const [clave, setClave] = useState('');
+  const [claveMsg, setClaveMsg] = useState<{ ok: boolean; texto: string } | null>(null);
+  const [revisandoClave, setRevisandoClave] = useState(false);
 
   if (!isOpen) return null;
+
+  const tieneClave = claveGuardada().length > 0;
+
+  // La clave se revisa contra la base antes de guardarla; si es correcta, Control se recarga para usarla en todo.
+  const handleGuardarClave = async () => {
+    const c = normalizarClave(clave);
+    if (c.length < 32) {
+      setClaveMsg({ ok: false, texto: 'La clave está incompleta. Revísala letra por letra.' });
+      return;
+    }
+    setRevisandoClave(true);
+    setClaveMsg(null);
+    try {
+      const { data, error } = await supabase.rpc('tega_control_canal', { p_clave: c });
+      if (error) throw error;
+      if (typeof data !== 'string') {
+        setClaveMsg({ ok: false, texto: 'La base no reconoce esa clave.' });
+        return;
+      }
+      guardarClaveControl(c);
+      setClaveMsg({ ok: true, texto: 'Clave correcta. Control se recarga para usarla.' });
+      setTimeout(() => window.location.reload(), 900);
+    } catch (err: any) {
+      setClaveMsg({ ok: false, texto: err?.message || 'Sin conexión. Intenta de nuevo.' });
+    } finally {
+      setRevisandoClave(false);
+    }
+  };
 
   const handleTestConnection = async () => {
     setTesting(true);
@@ -147,6 +180,39 @@ export const CloudSyncModal: React.FC<Props> = ({ isOpen, onClose, onForceRefres
                 Protección RLS + Modo Offline-First
               </span>
             </div>
+          </div>
+
+          {/* Clave de Control: la base la exige para leer y guardar jornadas y gastos */}
+          <div className="space-y-2">
+            <label className="flex items-center gap-2 text-xs font-medium text-stone-500">
+              <KeyRound className="w-3.5 h-3.5 text-stone-400" />
+              Clave de Control
+              <span className={`ml-auto text-[10px] font-bold ${tieneClave ? 'text-bodegon' : 'text-barro'}`}>
+                {tieneClave ? 'Guardada en esta computadora' : 'Falta en esta computadora'}
+              </span>
+            </label>
+            <div className="flex items-center gap-2">
+              <input
+                type="password"
+                value={clave}
+                onChange={(e) => setClave(e.target.value)}
+                onKeyDown={(e) => e.key === 'Enter' && handleGuardarClave()}
+                placeholder={tieneClave ? 'Escribe otra solo si la cambiaron' : 'Pega o escribe la clave'}
+                autoComplete="off"
+                spellCheck={false}
+                className="flex-1 px-3 py-2 rounded-lg border border-stone-300 text-xs font-mono text-stone-800 focus:outline-none focus:border-bodegon"
+              />
+              <button
+                onClick={handleGuardarClave}
+                disabled={revisandoClave || !clave.trim()}
+                className="py-2 px-4 rounded-lg bg-bodegon hover:bg-bodegon-noche text-white text-xs font-bold transition cursor-pointer disabled:opacity-50"
+              >
+                {revisandoClave ? 'Revisando...' : 'Guardar'}
+              </button>
+            </div>
+            {claveMsg && (
+              <p className={`text-[11px] font-medium ${claveMsg.ok ? 'text-bodegon' : 'text-barro'}`}>{claveMsg.texto}</p>
+            )}
           </div>
 
           {/* Test Result Message */}
