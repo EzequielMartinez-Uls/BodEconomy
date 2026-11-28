@@ -1852,7 +1852,7 @@ export function App() {
                 tegaTurno={state.currentShift ? turnoDeFecha(tega, state.currentShift.date) : null}
                 tegaActualizado={tega?.ahora ?? null}
                 tegaCargando={tegaCargando}
-                onActualizarTega={tegaConfigurado ? refrescarTega : undefined}
+                onActualizarTega={tegaConfigurado() ? refrescarTega : undefined}
               />
             )}
 
