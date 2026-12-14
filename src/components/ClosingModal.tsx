@@ -101,6 +101,8 @@ export const ClosingModal: React.FC<Props> = ({
   // 3. Propinas de la noche (Línea 'Impuestos' en Loyverse POS)
   const [totalTipCollected, setTotalTipCollected] = useState<number>(shift.totalTipCollected || 0);
   const [staffCount, setStaffCount] = useState<number>(shift.staffCount || 10);
+  // Personas de medio turno (cobran 50% de la cuota; el resto de su parte se reparte entre los demás)
+  const [tipHalfCount, setTipHalfCount] = useState<number>(shift.tipHalfCount || 0);
   const [tipPaid, setTipPaid] = useState<boolean>(shift.tipPaid !== undefined ? shift.tipPaid : true);
   const [tipNotes, setTipNotes] = useState<string>(shift.tipNotes || '');
   const [tipYahairaWorked, setTipYahairaWorked] = useState<boolean>(
@@ -191,7 +193,11 @@ export const ClosingModal: React.FC<Props> = ({
   // Cálculos de Propinas (Acuerdo Laboral: Cuota Yahaira Rivas + Fondo Común Equipo)
   const actualYahairaTip = tipYahairaWorked ? Math.min(totalTipCollected, Math.max(0, tipYahairaAmount)) : 0;
   const tipTeamPool = parseFloat(Math.max(0, totalTipCollected - actualYahairaTip).toFixed(2));
-  const rawIndividualTip = staffCount > 0 ? parseFloat((tipTeamPool / staffCount).toFixed(2)) : 0;
+  // Cada persona de medio turno pesa 0.5; el fondo se divide entre las partes completas del equipo
+  const halfCount = Math.min(Math.max(0, tipHalfCount), staffCount);
+  const fullCount = staffCount - halfCount;
+  const tipShares = fullCount + halfCount * 0.5;
+  const rawIndividualTip = tipShares > 0 ? parseFloat((tipTeamPool / tipShares).toFixed(2)) : 0;
 
   // Regla del Bodegón: <= 5 baja a la decena anterior, >= 6 sube a la siguiente
   const calculateBodegonRound = (amt: number): number => {
@@ -210,8 +216,12 @@ export const ClosingModal: React.FC<Props> = ({
     : rawIndividualTip;
 
   // Total Real de Propina a Distribuir en Mano (lo que físicamente se entrega al personal)
+  // Cuota de quien trabajó medio turno: 50% de la cuota completa
+  const halfTurnTip = tipIsRounded || manualIndividualTip !== null
+    ? Math.round(individualTip / 2)
+    : parseFloat((individualTip / 2).toFixed(2));
   const tipDistributedTotal = parseFloat(
-    (actualYahairaTip + (staffCount * individualTip)).toFixed(2)
+    (actualYahairaTip + (fullCount * individualTip) + (halfCount * halfTurnTip)).toFixed(2)
   );
 
   // Diferencia de ajuste por redondeo (propina recaudada en POS vs entregada real)
@@ -336,6 +346,7 @@ export const ClosingModal: React.FC<Props> = ({
     // Propinas
     totalTipCollected,
     staffCount,
+    tipHalfCount: halfCount,
     individualTip,
     tipPaid,
     tipNotes,
@@ -1017,6 +1028,27 @@ export const ClosingModal: React.FC<Props> = ({
                   </div>
                 </div>
 
+                <div>
+                  <label className="block text-[11px] font-bold text-stone-700 mb-1">
+                    De ese personal, cuántos trabajaron medio turno (reciben 50% de la cuota)
+                  </label>
+                  <input
+                    type="number"
+                    min="0"
+                    max={staffCount}
+                    step="1"
+                    value={tipHalfCount === 0 ? '' : tipHalfCount}
+                    placeholder="0"
+                    onChange={(e) => setTipHalfCount(Math.max(0, parseInt(e.target.value, 10) || 0))}
+                    className="w-32 bg-stone-50 border border-stone-300 rounded-lg px-3 py-1.5 text-lg font-bold font-mono text-stone-900 focus:bg-white focus:outline-none focus:border-bodegon"
+                  />
+                  {halfCount > 0 && (
+                    <span className="block text-[11px] text-stone-500 mt-1">
+                      {halfCount} de medio turno reciben C$ {halfTurnTip.toFixed(2)} cada uno; la otra mitad se reparte entre los demás.
+                    </span>
+                  )}
+                </div>
+
                 {/* ── APARTADO ESPECIAL: ACUERDO LABORAL YAHAIRA RIVAS ── */}
                 <div className="p-3.5 bg-bodegon/4 border border-bodegon/20 rounded-xl space-y-2.5">
                   <div className="flex items-center justify-between flex-wrap gap-2">
@@ -1184,7 +1216,7 @@ export const ClosingModal: React.FC<Props> = ({
                       <span className="text-[10px] text-stone-500 font-medium block mt-0.5">
                         {tipIsRounded
                           ? `(Exacto era C$ ${rawIndividualTip.toFixed(2)})`
-                          : `C$ ${tipTeamPool.toFixed(2)} ÷ ${staffCount} pers.`}
+                          : `C$ ${tipTeamPool.toFixed(2)} ÷ ${tipShares} partes`}
                       </span>
                     </div>
                   </div>
