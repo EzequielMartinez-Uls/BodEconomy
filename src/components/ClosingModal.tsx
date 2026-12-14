@@ -218,7 +218,7 @@ export const ClosingModal: React.FC<Props> = ({
   // Total Real de Propina a Distribuir en Mano (lo que físicamente se entrega al personal)
   // Cuota de quien trabajó medio turno: 50% de la cuota completa
   const halfTurnTip = tipIsRounded || manualIndividualTip !== null
-    ? Math.round(individualTip / 2)
+    ? calculateBodegonRound(individualTip / 2)
     : parseFloat((individualTip / 2).toFixed(2));
   const tipDistributedTotal = parseFloat(
     (actualYahairaTip + (fullCount * individualTip) + (halfCount * halfTurnTip)).toFixed(2)

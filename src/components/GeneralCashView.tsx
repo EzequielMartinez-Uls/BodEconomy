@@ -336,7 +336,7 @@ export const GeneralCashView: React.FC<Props> = ({
     }
 
     const halfTurnTip = (editForm.tipIsRounded || editForm.individualTip !== '')
-      ? Math.round(individualTip / 2)
+      ? (() => { const v = Math.floor(individualTip / 2); const d = v % 10; return v <= 0 ? 0 : (d <= 5 ? Math.floor(v / 10) * 10 : Math.ceil(v / 10) * 10); })()
       : parseFloat((individualTip / 2).toFixed(2));
     const tipDistributedTotal = parseFloat((actualYahairaTip + (fullCount * individualTip) + (halfCount * halfTurnTip)).toFixed(2));
     const tipRoundingDiff = parseFloat((totalTipCollected - tipDistributedTotal).toFixed(2));
