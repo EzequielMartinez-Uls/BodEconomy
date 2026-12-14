@@ -321,7 +321,10 @@ export const GeneralCashView: React.FC<Props> = ({
     const tipYahairaAmount = parseFloat(editForm.tipYahairaAmount) || 100;
     const actualYahairaTip = tipYahairaWorked ? Math.min(totalTipCollected, Math.max(0, tipYahairaAmount)) : 0;
     const tipTeamPool = parseFloat(Math.max(0, totalTipCollected - actualYahairaTip).toFixed(2));
-    const rawIndividualTip = staffCount > 0 ? parseFloat((tipTeamPool / staffCount).toFixed(2)) : 0;
+    const halfCount = Math.min(Math.max(0, editingShift.tipHalfCount || 0), staffCount);
+    const fullCount = staffCount - halfCount;
+    const tipShares = fullCount + halfCount * 0.5;
+    const rawIndividualTip = tipShares > 0 ? parseFloat((tipTeamPool / tipShares).toFixed(2)) : 0;
 
     let individualTip = rawIndividualTip;
     if (editForm.individualTip !== '' && !isNaN(parseFloat(editForm.individualTip))) {
@@ -332,7 +335,10 @@ export const GeneralCashView: React.FC<Props> = ({
       individualTip = lastDigit <= 5 ? Math.floor(intVal / 10) * 10 : Math.ceil(intVal / 10) * 10;
     }
 
-    const tipDistributedTotal = parseFloat((actualYahairaTip + (staffCount * individualTip)).toFixed(2));
+    const halfTurnTip = (editForm.tipIsRounded || editForm.individualTip !== '')
+      ? (() => { const v = Math.floor(individualTip / 2); const d = v % 10; return v <= 0 ? 0 : (d <= 5 ? Math.floor(v / 10) * 10 : Math.ceil(v / 10) * 10); })()
+      : parseFloat((individualTip / 2).toFixed(2));
+    const tipDistributedTotal = parseFloat((actualYahairaTip + (fullCount * individualTip) + (halfCount * halfTurnTip)).toFixed(2));
     const tipRoundingDiff = parseFloat((totalTipCollected - tipDistributedTotal).toFixed(2));
     const tipsPaidAmount = tipPaid ? tipDistributedTotal : 0;
 

@@ -129,6 +129,7 @@ export interface CashShift {
   // Propinas
   totalTipCollected?: number;
   staffCount?: number;
+  tipHalfCount?: number; // Personas de medio turno (cobran 50% de la cuota individual)
   individualTip?: number;
   tipPaid?: boolean;
   tipNotes?: string;
