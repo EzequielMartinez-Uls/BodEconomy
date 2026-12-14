@@ -10,6 +10,7 @@
  * Reglas de Ezequiel (2026-11-09): el cierre se cuenta físicamente siempre; TEGA solo es testigo. Toda salida de la
  * gaveta de TEGA pasa por caja chica. Lo gratis (Propietarios, Músicos, Uso de cocina y barra) no se carga a nadie.
  */
+import { leerClaveControl } from './claveControl';
 import { supabase } from './supabaseSync';
 import { matchEmployeeName } from './bodegonPassSync';
 import { extractLocalDateStr, getLocalDateTimeStr } from '../utils/dateUtils';
@@ -87,16 +88,15 @@ function normalizar(raw: any): TegaDatos {
   return { ahora: n(raw?.ahora) || Date.now(), turnos, salidas, creditos };
 }
 
-// Llave propia de Control (secreto VITE_TEGA_CONTROL_KEY de la acción "Publicar versión"): la llave anon sola no basta
-// para leer TEGA, porque también la tienen las páginas web públicas.
-const LLAVE = (import.meta.env.VITE_TEGA_CONTROL_KEY as string | undefined) || '';
-export const tegaConfigurado = LLAVE.length >= 32;
+// Llave propia de Control: la misma clave de Control que se escribe en la ventana "Estado de la Nube"
+// (antes iba compilada; ahora se guarda solo en esta PC). La llave anon sola no basta para leer TEGA.
+export const tegaConfigurado = () => leerClaveControl().length >= 32;
 
 /** Lee TEGA. Devuelve null sin internet, sin llave o si la función todavía no existe en Supabase. */
 export async function fetchTega(desde = 0): Promise<TegaDatos | null> {
-  if (!tegaConfigurado) return null;
+  if (!tegaConfigurado()) return null;
   try {
-    const { data, error } = await supabase.rpc('tega_para_control', { p_clave: LLAVE, p_desde: Math.max(0, Math.floor(desde)) });
+    const { data, error } = await supabase.rpc('tega_para_control', { p_clave: leerClaveControl(), p_desde: Math.max(0, Math.floor(desde)) });
     if (error || !data) return null;
     return normalizar(data);
   } catch {
@@ -106,9 +106,9 @@ export async function fetchTega(desde = 0): Promise<TegaDatos | null> {
 
 /** Nombre del canal por el que TEGA avisa que hubo un cobro o un movimiento de gaveta (migración 29). */
 export async function canalTega(): Promise<string | null> {
-  if (!tegaConfigurado) return null;
+  if (!tegaConfigurado()) return null;
   try {
-    const { data, error } = await supabase.rpc('tega_control_canal', { p_clave: LLAVE });
+    const { data, error } = await supabase.rpc('tega_control_canal', { p_clave: leerClaveControl() });
     if (error || typeof data !== 'string') return null;
     return data;
   } catch {
