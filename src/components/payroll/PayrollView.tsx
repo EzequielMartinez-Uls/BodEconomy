@@ -8,6 +8,7 @@ import {
   PayrollEmployee,
   BiweeklyPayrollRecord,
   calculateSpecialPayrollRow,
+  getFixedInssDeduction,
 } from '../../types/payroll';
 import { BiweeklyPayrollTable } from './BiweeklyPayrollTable';
 import { SpecialPayrollTable } from './SpecialPayrollTable';
@@ -248,7 +249,8 @@ export const PayrollView: React.FC<Props> = ({
 
         const base = emp.baseSalaryBiweekly || 0;
         const totalEarnings = base;
-        const totalDeductions = loanDeduction + restDeduction + breakageDeduction;
+        const inssFixed = getFixedInssDeduction(emp);
+        const totalDeductions = inssFixed + loanDeduction + restDeduction + breakageDeduction;
 
         return {
           employeeId: emp.id,
@@ -259,7 +261,7 @@ export const PayrollView: React.FC<Props> = ({
           overtimeAmount: 0,
           holidaysCount: 0,
           holidaysAmount: 0,
-          inssDeduction: 0,
+          inssDeduction: inssFixed,
           bonuses: 0,
           loanDeduction: loanDeduction,
           restaurantServiceDeduction: restDeduction,
