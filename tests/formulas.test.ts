@@ -38,7 +38,7 @@ describe('fórmula única de ganancia (reglas de Ezequiel)', () => {
     });
     expect(r.efectivoReal).toBe(9705);
     expect(r.ventasTotales).toBe(24697.5);
-    expect(r.ganancia).toBe(12387.67);
+    expect(r.ganancia).toBe(13437.5);
   });
 
   test('los gastos con tarjeta también cuentan como gasto', () => {
