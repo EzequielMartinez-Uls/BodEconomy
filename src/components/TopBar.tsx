@@ -1,3 +1,4 @@
+import { gananciaRealGuardada } from '../utils/cashMath';
 import React, { useState } from 'react';
 import { AppState, isOpeningPettyCashTx } from '../types';
 import {
@@ -170,7 +171,7 @@ export const TopBar: React.FC<Props> = ({
       .reduce((acc, t) => acc + (t.outflow || t.monto), 0);
 
     const expensesTotal = expensesCash + expensesTransf;
-    const netProfit = shift?.dailyNetProfit !== undefined ? shift.dailyNetProfit : (totalGross - expensesTotal);
+    const netProfit = shift?.dailyNetProfit !== undefined ? gananciaRealGuardada(shift, shift.dailyNetProfit) : (totalGross - expensesTotal);
     const marginPercent = totalGross > 0 ? (netProfit / totalGross) * 100 : 0;
 
     const saldoRemanente =

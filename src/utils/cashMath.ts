@@ -109,13 +109,28 @@ export function sumDayExpenses(transactions: PettyCashTransaction[], date: strin
   return { cash: round2(cash), transfer: round2(transfer), card: round2(card), total: round2(cash + transfer + card), fueraOperacion: round2(fuera) };
 }
 
-/** Porcentajes de comisión guardados en el cierre; solo aplican desde formulaVersion 4. */
+/**
+ * Porcentajes de comisión de un turno: los guardados en el cierre (versión 4+) o, en días anteriores,
+ * los de siempre (tarjetas 5 %, PedidosYa 17 %), para que la ganancia que se ve sea la real en todos los días.
+ */
 export function comisionesDelTurno(shift?: Pick<CashShift, 'formulaVersion' | 'comisionTarjetaPct' | 'comisionPedidosYaPct'> | null) {
-  if (!shift || (shift.formulaVersion || 0) < FORMULA_CON_COMISIONES) return {};
+  const guardado = (shift?.formulaVersion || 0) >= FORMULA_CON_COMISIONES;
   return {
-    comisionTarjetaPct: shift.comisionTarjetaPct ?? COMISION_TARJETA_PCT_DEFECTO,
-    comisionPedidosYaPct: shift.comisionPedidosYaPct ?? COMISION_PEDIDOSYA_PCT_DEFECTO,
+    comisionTarjetaPct: guardado ? shift?.comisionTarjetaPct ?? COMISION_TARJETA_PCT_DEFECTO : COMISION_TARJETA_PCT_DEFECTO,
+    comisionPedidosYaPct: guardado ? shift?.comisionPedidosYaPct ?? COMISION_PEDIDOSYA_PCT_DEFECTO : COMISION_PEDIDOSYA_PCT_DEFECTO,
   };
+}
+
+/** Total de tarjetas de un turno (por banco si no hay total). */
+function tarjetasDelTurno(shift: CashShift): number {
+  return shift.totalCards ?? (shift.cardsBAC || 0) + (shift.cardsFicohsa || 0) + (shift.cardsBanpro || 0) + (shift.cardsLafise || 0);
+}
+
+/** Ganancia guardada en un cierre viejo (bruta) → ganancia real. En cierres versión 4+ ya trae la comisión descontada. */
+export function gananciaRealGuardada(shift: CashShift, gananciaGuardada: number): number {
+  if ((shift.formulaVersion || 0) >= FORMULA_CON_COMISIONES) return gananciaGuardada;
+  const p = comisionesDelTurno(shift);
+  return round2(gananciaGuardada - calcularComisiones(tarjetasDelTurno(shift), shift.salesPedidosYa || 0, p.comisionTarjetaPct, p.comisionPedidosYaPct).total);
 }
 
 /** Ganancia de un turno ya guardado, con los gastos de caja chica de ese día. */
@@ -124,7 +139,7 @@ export function calculateShiftProfit(shift: CashShift, transactions: PettyCashTr
     efectivoContado: shift.actualCashNIO ?? shift.totalClosingEquivNIO ?? 0,
     pagosSalidas: shift.loyversePaidOut || 0,
     fondoApertura: (shift.formulaVersion || 0) >= 3 ? shift.totalOpeningEquivNIO || 0 : 0,
-    tarjetas: shift.totalCards ?? (shift.cardsBAC || 0) + (shift.cardsFicohsa || 0) + (shift.cardsBanpro || 0) + (shift.cardsLafise || 0),
+    tarjetas: tarjetasDelTurno(shift),
     transferencias: shift.salesBankTransfers || 0,
     pedidosYa: shift.salesPedidosYa || 0,
     otrosIngresos: shift.otherIncome || 0,

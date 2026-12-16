@@ -1,7 +1,7 @@
 import { TegaCuadre } from './TegaTestigo';
 import type { TegaDatos } from '../services/tegaBridge';
 import React, { useState, useMemo } from 'react';
-import { calculateShiftProfit } from '../utils/cashMath';
+import { calculateShiftProfit, gananciaRealGuardada, calcularComisiones, COMISION_TARJETA_PCT_DEFECTO, COMISION_PEDIDOSYA_PCT_DEFECTO } from '../utils/cashMath';
 import { AnimatedNumber } from './ui/AnimatedNumber';
 import { AppState, DailyEarningsSummary, CashShift } from '../types';
 import { printOfficialActBN, printOfficialOpeningActBN, computeYesterdayEarningsSummary } from '../services/thermalPrint';
@@ -331,10 +331,11 @@ export const DailyEarningsView: React.FC<Props> = ({
         item.netEarnings = profit.ganancia;
         item.tipsDeducted = profit.propinaEntregada;
       } else if (shift?.dailyNetProfit !== undefined && shift.dailyNetProfit !== null && shift.status === 'CLOSED') {
-        item.netEarnings = Number(shift.dailyNetProfit);
+        item.netEarnings = gananciaRealGuardada(shift, Number(shift.dailyNetProfit));
       } else {
         item.tipsDeducted = item.tipsCollected || 0;
-        item.netEarnings = item.totalGrossSales - item.totalExpenses - item.tipsDeducted;
+        item.netEarnings = item.totalGrossSales - item.totalExpenses - item.tipsDeducted
+          - calcularComisiones(item.totalCards, item.pedidosYaSales, COMISION_TARJETA_PCT_DEFECTO, COMISION_PEDIDOSYA_PCT_DEFECTO).total;
       }
     });
 

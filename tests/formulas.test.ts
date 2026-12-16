@@ -38,7 +38,7 @@ describe('fórmula única de ganancia (reglas de Ezequiel)', () => {
     });
     expect(r.efectivoReal).toBe(9705);
     expect(r.ventasTotales).toBe(24697.5);
-    expect(r.ganancia).toBe(13437.5);
+    expect(r.ganancia).toBe(12387.67);
   });
 
   test('los gastos con tarjeta también cuentan como gasto', () => {
@@ -129,9 +129,9 @@ describe('ganancias de ayer', () => {
       salesBankTransfers: 2000, salesPedidosYa: 3335, otherIncome: 0, tipPaid: true, tipDistributedTotal: 1260, formulaVersion: 2,
     } as CashShift;
     const gastos = [tx({ id: 'a', amount: 8000 }), tx({ id: 'b', amount: 1500, method: 'TRANSFER' }), tx({ id: 'c', amount: 500, method: 'CARD' })];
-    expect(calculateShiftProfit(shift, gastos).ganancia).toBe(13437.5);
+    expect(calculateShiftProfit(shift, gastos).ganancia).toBe(12387.67);
     const r = computeYesterdayEarningsSummary({ ...INITIAL_STATE, shiftHistory: [shift], pettyCashTransactions: gastos }, '2026-10-24');
-    expect(r?.gananciaNeta).toBe(13437.5);
+    expect(r?.gananciaNeta).toBe(12387.67);
   });
 });
 
@@ -161,10 +161,11 @@ describe('comisiones de tarjeta y PedidosYa (16-dic)', () => {
     expect(r.ganancia).toBe(33150);
   });
 
-  test('un cierre versión 4 usa sus porcentajes guardados; uno versión 3 no descuenta', () => {
+  test('un cierre versión 4 usa sus porcentajes guardados; uno viejo usa 5 % y 17 %', () => {
     const base4 = { id: 's', date: '2026-12-16', actualCashNIO: 10000, totalCards: 20000, salesPedidosYa: 5000, formulaVersion: 4 } as CashShift;
     expect(calculateShiftProfit(base4, []).ganancia).toBe(33150);
     expect(calculateShiftProfit({ ...base4, comisionTarjetaPct: 4, comisionPedidosYaPct: 10 }, []).ganancia).toBe(33700);
-    expect(calculateShiftProfit({ ...base4, formulaVersion: 3 }, []).ganancia).toBe(35000);
+    // los días anteriores también muestran la ganancia real, con los porcentajes de siempre
+    expect(calculateShiftProfit({ ...base4, formulaVersion: 3 }, []).ganancia).toBe(33150);
   });
 });
