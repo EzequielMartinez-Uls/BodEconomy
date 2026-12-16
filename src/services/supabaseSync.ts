@@ -315,7 +315,7 @@ export async function syncTransactionToCloud(tx: PettyCashTransaction): Promise<
       const isTransfer = tx.method === 'TRANSFER';
       const isCard = tx.method === 'CARD';
       const metodoPago = isTransfer ? 'TRANSFERENCIA' : isCard ? 'TARJETA' : 'EFECTIVO';
-      const estadoPago = isTransfer ? 'PENDIENTE_TRANSFERENCIA' : 'PAGADO';
+      const estadoPago = 'PAGADO'; // toda transferencia declarada cuenta como pagada (Ezequiel, 16-dic)
 
       const cloudCategory = isExpense ? mapCategoryToCloud(tx.category) : 'FONDEO';
       const cleanNotes = tx.notes?.trim();
@@ -483,7 +483,7 @@ export async function updateTransactionInCloud(tx: PettyCashTransaction): Promis
     const isTransfer = tx.method === 'TRANSFER';
     const isCard = tx.method === 'CARD';
     const metodoPago = isTransfer ? 'TRANSFERENCIA' : isCard ? 'TARJETA' : 'EFECTIVO';
-    const estadoPago = isTransfer ? 'PENDIENTE_TRANSFERENCIA' : 'PAGADO';
+    const estadoPago = 'PAGADO'; // toda transferencia declarada cuenta como pagada (Ezequiel, 16-dic)
     const cloudCategory = isExpense ? mapCategoryToCloud(tx.category) : 'FONDEO';
     const cleanNotes = tx.notes?.trim();
     const cleanVendor = tx.vendor?.trim() || (isExpense ? 'Proveedor' : 'Gerencia / Caja General');
