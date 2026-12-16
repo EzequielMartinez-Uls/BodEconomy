@@ -6,7 +6,8 @@ import { extractLocalDateStr } from './dateUtils';
  *
  *   Efectivo real   = dinero contado en gaveta al cierre (C$ + US$ a la tasa) − fondo de apertura + pagos y salidas del día
  *   Ventas totales  = efectivo real + tarjetas + transferencias + PedidosYa + otros ingresos
- *   Ganancia        = ventas totales − gastos del día (efectivo + transferencia + tarjeta) − propina entregada
+ *   Comisiones      = tarjetas × % de tarjeta + PedidosYa × % de PedidosYa (desde formulaVersion 4; Ezequiel, 2026-12-16)
+ *   Ganancia        = ventas totales − gastos del día (efectivo + transferencia + tarjeta) − propina entregada − comisiones
  *
  * El fondo de apertura es plata de ayer que ya estaba en la gaveta: no es venta de hoy. Desde la v1.0.68
  * (formulaVersion 3) se resta; antes se contaba dos veces (unos C$ 41,500 en octubre-noviembre).
@@ -27,6 +28,18 @@ export interface DayExpenses {
 /** Categorías que salen de caja chica pero no son gasto del negocio. */
 export const CATEGORIAS_FUERA_OPERACION = ['RETIRO_SOCIOS', 'PRESTAMOS'];
 
+/** Comisión por defecto de todas las tarjetas (Banpro, Lafise, Ficohsa, BAC) y de PedidosYa, en %. */
+export const COMISION_TARJETA_PCT_DEFECTO = 5;
+export const COMISION_PEDIDOSYA_PCT_DEFECTO = 17;
+/** Desde esta versión de fórmula la ganancia descuenta comisiones; los cierres anteriores se quedan como estaban. */
+export const FORMULA_CON_COMISIONES = 4;
+
+export function calcularComisiones(tarjetas: number, pedidosYa: number, tarjetaPct: number, pedidosYaPct: number) {
+  const tarjeta = round2((tarjetas || 0) * ((tarjetaPct || 0) / 100));
+  const pedidosYaCom = round2((pedidosYa || 0) * ((pedidosYaPct || 0) / 100));
+  return { tarjeta, pedidosYa: pedidosYaCom, total: round2(tarjeta + pedidosYaCom) };
+}
+
 export interface DayProfitInput {
   efectivoContado: number; // C$ + US$ convertidos, contados en gaveta al cierre
   pagosSalidas: number; // "Pagos y salidas" del día (TEGA)
@@ -37,6 +50,8 @@ export interface DayProfitInput {
   otrosIngresos: number;
   gastos: DayExpenses;
   propinaEntregada: number; // propina que sale de Caja General para el personal (0 si no se pagó)
+  comisionTarjetaPct?: number; // % que cobra el banco por tarjeta; sin valor = no se descuenta (cierres viejos)
+  comisionPedidosYaPct?: number; // % que cobra PedidosYa; sin valor = no se descuenta
 }
 
 export interface DayProfit {
@@ -44,6 +59,9 @@ export interface DayProfit {
   ventasTotales: number;
   totalGastos: number;
   propinaEntregada: number;
+  comisiones: number; // comisión de tarjetas + PedidosYa (ya restada de la ganancia)
+  comisionTarjetas: number;
+  comisionPedidosYa: number;
   ganancia: number;
   margen: number; // % de la ganancia sobre las ventas totales
 }
@@ -57,8 +75,12 @@ export function calculateDayProfit(input: DayProfitInput): DayProfit {
   );
   const totalGastos = round2(input.gastos.total);
   const propinaEntregada = round2(input.propinaEntregada || 0);
-  const ganancia = round2(ventasTotales - totalGastos - propinaEntregada);
+  const com = calcularComisiones(input.tarjetas, input.pedidosYa, input.comisionTarjetaPct || 0, input.comisionPedidosYaPct || 0);
+  const ganancia = round2(ventasTotales - totalGastos - propinaEntregada - com.total);
   return {
+    comisiones: com.total,
+    comisionTarjetas: com.tarjeta,
+    comisionPedidosYa: com.pedidosYa,
     efectivoReal,
     ventasTotales,
     totalGastos,
@@ -87,18 +109,43 @@ export function sumDayExpenses(transactions: PettyCashTransaction[], date: strin
   return { cash: round2(cash), transfer: round2(transfer), card: round2(card), total: round2(cash + transfer + card), fueraOperacion: round2(fuera) };
 }
 
+/**
+ * Porcentajes de comisión de un turno: los guardados en el cierre (versión 4+) o, en días anteriores,
+ * los de siempre (tarjetas 5 %, PedidosYa 17 %), para que la ganancia que se ve sea la real en todos los días.
+ */
+export function comisionesDelTurno(shift?: Pick<CashShift, 'formulaVersion' | 'comisionTarjetaPct' | 'comisionPedidosYaPct'> | null) {
+  const guardado = (shift?.formulaVersion || 0) >= FORMULA_CON_COMISIONES;
+  return {
+    comisionTarjetaPct: guardado ? shift?.comisionTarjetaPct ?? COMISION_TARJETA_PCT_DEFECTO : COMISION_TARJETA_PCT_DEFECTO,
+    comisionPedidosYaPct: guardado ? shift?.comisionPedidosYaPct ?? COMISION_PEDIDOSYA_PCT_DEFECTO : COMISION_PEDIDOSYA_PCT_DEFECTO,
+  };
+}
+
+/** Total de tarjetas de un turno (por banco si no hay total). */
+function tarjetasDelTurno(shift: CashShift): number {
+  return shift.totalCards ?? (shift.cardsBAC || 0) + (shift.cardsFicohsa || 0) + (shift.cardsBanpro || 0) + (shift.cardsLafise || 0);
+}
+
+/** Ganancia guardada en un cierre viejo (bruta) → ganancia real. En cierres versión 4+ ya trae la comisión descontada. */
+export function gananciaRealGuardada(shift: CashShift, gananciaGuardada: number): number {
+  if ((shift.formulaVersion || 0) >= FORMULA_CON_COMISIONES) return gananciaGuardada;
+  const p = comisionesDelTurno(shift);
+  return round2(gananciaGuardada - calcularComisiones(tarjetasDelTurno(shift), shift.salesPedidosYa || 0, p.comisionTarjetaPct, p.comisionPedidosYaPct).total);
+}
+
 /** Ganancia de un turno ya guardado, con los gastos de caja chica de ese día. */
 export function calculateShiftProfit(shift: CashShift, transactions: PettyCashTransaction[]): DayProfit {
   return calculateDayProfit({
     efectivoContado: shift.actualCashNIO ?? shift.totalClosingEquivNIO ?? 0,
     pagosSalidas: shift.loyversePaidOut || 0,
     fondoApertura: (shift.formulaVersion || 0) >= 3 ? shift.totalOpeningEquivNIO || 0 : 0,
-    tarjetas: shift.totalCards ?? (shift.cardsBAC || 0) + (shift.cardsFicohsa || 0) + (shift.cardsBanpro || 0) + (shift.cardsLafise || 0),
+    tarjetas: tarjetasDelTurno(shift),
     transferencias: shift.salesBankTransfers || 0,
     pedidosYa: shift.salesPedidosYa || 0,
     otrosIngresos: shift.otherIncome || 0,
     gastos: sumDayExpenses(transactions, shift.date),
     propinaEntregada: shift.tipPaid ? shift.tipDistributedTotal ?? shift.totalTipCollected ?? 0 : 0,
+    ...comisionesDelTurno(shift),
   });
 }
 

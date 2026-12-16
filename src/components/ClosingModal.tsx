@@ -10,7 +10,7 @@ import {
 import { CashDenominationsInput } from './CashDenominationsInput';
 import { printOfficialActBN } from '../services/thermalPrint';
 import { exportShiftToExcel } from '../services/excelExport';
-import { calculateDayProfit, sumDayExpenses, buildActTransactions } from '../utils/cashMath';
+import { calculateDayProfit, sumDayExpenses, buildActTransactions, COMISION_TARJETA_PCT_DEFECTO, COMISION_PEDIDOSYA_PCT_DEFECTO, FORMULA_CON_COMISIONES } from '../utils/cashMath';
 import { processOutboxQueue } from '../services/supabaseSync';
 import { TegaTurno, bancoTega, tarjetasTega } from '../services/tegaBridge';
 import { TegaTestigo, FilaTestigo } from './TegaTestigo';
@@ -84,6 +84,13 @@ export const ClosingModal: React.FC<Props> = ({
   const [cardsBanpro, setCardsBanpro] = useState<number>(shift.cardsBanpro || 0);
   const [cardsLafise, setCardsLafise] = useState<number>(shift.cardsLafise || 0);
   const [salesPedidosYa, setSalesPedidosYa] = useState<number>(shift.salesPedidosYa || 0);
+  // Comisiones (Ezequiel, 16-dic): tarjetas 5 % y PedidosYa 17 %. Se pueden cambiar y se guardan en el cierre.
+  const [comisionTarjetaPct, setComisionTarjetaPct] = useState<number>(
+    (shift.formulaVersion || 0) >= FORMULA_CON_COMISIONES ? shift.comisionTarjetaPct ?? COMISION_TARJETA_PCT_DEFECTO : COMISION_TARJETA_PCT_DEFECTO
+  );
+  const [comisionPedidosYaPct, setComisionPedidosYaPct] = useState<number>(
+    (shift.formulaVersion || 0) >= FORMULA_CON_COMISIONES ? shift.comisionPedidosYaPct ?? COMISION_PEDIDOSYA_PCT_DEFECTO : COMISION_PEDIDOSYA_PCT_DEFECTO
+  );
   const [salesBankTransfers, setSalesBankTransfers] = useState<number>(shift.salesBankTransfers || 0);
   const [bankTransfersNotes, setBankTransfersNotes] = useState<string>(shift.bankTransfersNotes || '');
   const [salesCashSystem, setSalesCashSystem] = useState<number>(shift.salesCashSystem || 0);
@@ -275,6 +282,8 @@ export const ClosingModal: React.FC<Props> = ({
     otrosIngresos: otherIncome,
     gastos: dayExpenses,
     propinaEntregada: tipsPaidAmount,
+    comisionTarjetaPct,
+    comisionPedidosYaPct,
   });
   const efectivoReal = dayProfit.efectivoReal;
   const totalGrossSales = dayProfit.ventasTotales;
@@ -340,7 +349,10 @@ export const ClosingModal: React.FC<Props> = ({
     otherIncomeNotes,
     loyversePaidOut,
     staffConsumption: consumoPersonalTega,
-    formulaVersion: 3,
+    formulaVersion: FORMULA_CON_COMISIONES,
+    comisionTarjetaPct,
+    comisionPedidosYaPct,
+    comisiones: dayProfit.comisiones,
     totalGrossSales,
 
     // Propinas
@@ -394,6 +406,7 @@ export const ClosingModal: React.FC<Props> = ({
       totalGross: totalGrossSales,
       netProfit: dailyNetProfit,
       marginPercent: dayProfit.margen,
+      comisiones: dayProfit.comisiones,
       responsableCaja: closedBy,
       observacionesGeneral: notasCierre,
       fondoInicial: state.currentPettyCashShift?.initialBalance ?? 0,
@@ -711,6 +724,20 @@ export const ClosingModal: React.FC<Props> = ({
                   </div>
                 </div>
 
+                <div className="flex items-center justify-between gap-2 text-xs text-stone-500">
+                  <span>Comisión de los bancos por tarjeta (%)</span>
+                  <input
+                    type="number"
+                    step="0.1"
+                    min="0"
+                    max="100"
+                    value={comisionTarjetaPct}
+                    readOnly={bloq}
+                    onChange={(e) => setComisionTarjetaPct(Math.min(100, Math.max(0, parseFloat(e.target.value) || 0)))}
+                    className="read-only:bg-stone-100 w-16 bg-stone-50 border border-stone-300 rounded-lg px-2 py-1 text-xs font-bold font-mono text-stone-900 text-right focus:bg-white focus:outline-none focus:border-bodegon"
+                  />
+                </div>
+
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   {/* BAC */}
                   <div className="p-3 bg-stone-50 rounded-lg border border-stone-200">
@@ -818,6 +845,19 @@ export const ClosingModal: React.FC<Props> = ({
                       readOnly={bloq}
                         onChange={(e) => setSalesPedidosYa(parseFloat(e.target.value) || 0)}
                       className="read-only:bg-stone-100 read-only:text-stone-500 read-only:cursor-not-allowed w-full bg-stone-50 border border-stone-300 rounded-lg px-2.5 py-1.5 text-sm font-bold font-mono text-stone-900 focus:bg-white focus:outline-none focus:border-bodegon"
+                    />
+                  </div>
+                  <div className="flex items-center justify-between gap-2 text-[11px] text-stone-500">
+                    <span>Comisión PedidosYa (%)</span>
+                    <input
+                      type="number"
+                      step="0.1"
+                      min="0"
+                      max="100"
+                      value={comisionPedidosYaPct}
+                      readOnly={bloq}
+                      onChange={(e) => setComisionPedidosYaPct(Math.min(100, Math.max(0, parseFloat(e.target.value) || 0)))}
+                      className="read-only:bg-stone-100 w-16 bg-stone-50 border border-stone-300 rounded-lg px-2 py-1 text-xs font-bold font-mono text-stone-900 text-right focus:bg-white focus:outline-none focus:border-bodegon"
                     />
                   </div>
                 </div>
@@ -1480,6 +1520,12 @@ export const ClosingModal: React.FC<Props> = ({
                       <span>(-) Gastos del día (efectivo, transferencia y tarjeta):</span>
                       <span className="font-mono text-barro">- C$ {dayPettyExpenses.toFixed(2)}</span>
                     </div>
+                    {dayProfit.comisiones > 0 && (
+                      <div className="flex justify-between text-stone-500">
+                        <span>(-) Comisiones (tarjetas {comisionTarjetaPct}% + PedidosYa {comisionPedidosYaPct}%):</span>
+                        <span className="font-mono text-barro">- C$ {dayProfit.comisiones.toFixed(2)}</span>
+                      </div>
+                    )}
                     {tipsPaidAmount > 0 && (
                       <div className="flex justify-between text-stone-500">
                         <span>(-) Propinas pagadas al personal:</span>
