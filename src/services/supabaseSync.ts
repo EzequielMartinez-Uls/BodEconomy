@@ -714,6 +714,9 @@ export async function syncGeneralCashShiftToCloud(shift: CashShift): Promise<voi
           : prevAudit.tipDistributedTotal,
       loyversePaidOut: shift.loyversePaidOut ?? prevAudit.loyversePaidOut,
       formulaVersion: shift.formulaVersion ?? prevAudit.formulaVersion,
+      comisionTarjetaPct: shift.comisionTarjetaPct ?? prevAudit.comisionTarjetaPct,
+      comisionPedidosYaPct: shift.comisionPedidosYaPct ?? prevAudit.comisionPedidosYaPct,
+      comisiones: shift.comisiones ?? prevAudit.comisiones,
       tipNotPaidReason: shift.tipNotPaidReason ?? prevAudit.tipNotPaidReason,
       closingNotes: shift.closingNotes ?? prevAudit.closingNotes,
     };
@@ -901,6 +904,9 @@ export async function syncFullDayClosureToCloud({
       tipDistributedTotal: generalShift.tipDistributedTotal,
       loyversePaidOut: generalShift.loyversePaidOut,
       formulaVersion: generalShift.formulaVersion,
+      comisionTarjetaPct: generalShift.comisionTarjetaPct,
+      comisionPedidosYaPct: generalShift.comisionPedidosYaPct,
+      comisiones: generalShift.comisiones,
       tipNotPaidReason: generalShift.tipNotPaidReason,
       closingNotes: generalShift.closingNotes,
     };
@@ -1200,6 +1206,9 @@ export function parseShiftFromJornada(j: any, existingShift?: CashShift | null):
   let bankTransfersNotes = existingShift?.bankTransfersNotes || '';
   let loyversePaidOut = existingShift?.loyversePaidOut;
   let formulaVersion = existingShift?.formulaVersion;
+  let comisionTarjetaPct = existingShift?.comisionTarjetaPct;
+  let comisionPedidosYaPct = existingShift?.comisionPedidosYaPct;
+  let comisiones = existingShift?.comisiones;
   let totalGrossSales = existingShift?.totalGrossSales || 0;
   let totalTipCollected = existingShift?.totalTipCollected || 0;
   let tipPaid = existingShift?.tipPaid;
@@ -1264,6 +1273,9 @@ export function parseShiftFromJornada(j: any, existingShift?: CashShift | null):
       if (a.tipDistributedTotal !== undefined) tipDistributedTotal = Number(a.tipDistributedTotal);
       if (a.loyversePaidOut !== undefined) loyversePaidOut = Number(a.loyversePaidOut);
       if (a.formulaVersion !== undefined) formulaVersion = Number(a.formulaVersion);
+      if (a.comisionTarjetaPct !== undefined) comisionTarjetaPct = Number(a.comisionTarjetaPct);
+      if (a.comisionPedidosYaPct !== undefined) comisionPedidosYaPct = Number(a.comisionPedidosYaPct);
+      if (a.comisiones !== undefined) comisiones = Number(a.comisiones);
     } catch {}
   }
 
@@ -1317,6 +1329,9 @@ export function parseShiftFromJornada(j: any, existingShift?: CashShift | null):
     bankTransfersNotes,
     loyversePaidOut,
     formulaVersion,
+    comisionTarjetaPct,
+    comisionPedidosYaPct,
+    comisiones,
     totalGrossSales,
     totalTipCollected,
     tipPaid,

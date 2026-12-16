@@ -8,7 +8,7 @@ import {
 } from '../services/storage';
 import { getLocalTodayStr, formatDateToFriendly, addDaysToDateStr, extractLocalDateStr } from '../utils/dateUtils';
 import { CashDenominationsInput } from './CashDenominationsInput';
-import { calculateDayProfit } from '../utils/cashMath';
+import { calculateDayProfit, comisionesDelTurno } from '../utils/cashMath';
 import { printOfficialOpeningActBN, printYesterdayEarningsActBN } from '../services/thermalPrint';
 import {
   X,
@@ -295,6 +295,7 @@ export const OpeningModal: React.FC<Props> = ({
   const profitAyer = calculateDayProfit({
     efectivoContado: lastClosedShift?.actualCashNIO ?? lastClosedShift?.totalClosingEquivNIO ?? 0,
     pagosSalidas: loyversePaidOut,
+    fondoApertura: (lastClosedShift?.formulaVersion || 0) >= 4 ? lastClosedShift?.totalOpeningEquivNIO || 0 : 0,
     tarjetas: corTotalCards,
     transferencias: corTransfers,
     pedidosYa: corPY,
@@ -306,6 +307,7 @@ export const OpeningModal: React.FC<Props> = ({
       total: numCashExpensesAyer + numTransferExpensesAyer,
     },
     propinaEntregada: numTipsExpensesAyer,
+    ...comisionesDelTurno(lastClosedShift),
   });
   const totalGastosAyer = profitAyer.totalGastos + profitAyer.propinaEntregada;
   const ventasTotalesAyer = profitAyer.ventasTotales;
@@ -481,7 +483,9 @@ export const OpeningModal: React.FC<Props> = ({
         salesCashSystem: corCash,
         otherIncome: corOther,
         loyversePaidOut,
-        formulaVersion: 2,
+        // Un cierre con comisiones (versión 4+) conserva su versión y su comisión al corroborarlo.
+        formulaVersion: (lastClosedShift.formulaVersion || 0) >= 4 ? lastClosedShift.formulaVersion : 2,
+        comisiones: (lastClosedShift.formulaVersion || 0) >= 4 ? profitAyer.comisiones : lastClosedShift.comisiones,
         // Ventas totales con transferencias incluidas (antes se perdían al abrir el día siguiente)
         totalGrossSales: ventasTotalesAyer,
         tipDistributedTotal: numTipsExpensesAyer,

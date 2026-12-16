@@ -141,3 +141,30 @@ test('la tasa de cambio editada se respeta al abrir la app', () => {
   localStorage.setItem('bodegon_control_state_v1', JSON.stringify({ ...INITIAL_STATE, defaultExchangeRate: 0 }));
   expect(loadState().defaultExchangeRate).toBe(36);
 });
+
+describe('comisiones de tarjeta y PedidosYa (16-dic)', () => {
+  const gastos = { cash: 0, transfer: 0, card: 0, total: 0 };
+  const entrada = { efectivoContado: 10000, pagosSalidas: 0, tarjetas: 20000, transferencias: 0, pedidosYa: 5000, otrosIngresos: 0, gastos, propinaEntregada: 0 };
+
+  test('sin porcentajes (cierres viejos) la ganancia queda igual', () => {
+    const r = calculateDayProfit(entrada);
+    expect(r.comisiones).toBe(0);
+    expect(r.ganancia).toBe(35000);
+  });
+
+  test('tarjetas 5 % y PedidosYa 17 % se restan de la ganancia, no de las ventas', () => {
+    const r = calculateDayProfit({ ...entrada, comisionTarjetaPct: 5, comisionPedidosYaPct: 17 });
+    expect(r.comisionTarjetas).toBe(1000);
+    expect(r.comisionPedidosYa).toBe(850);
+    expect(r.comisiones).toBe(1850);
+    expect(r.ventasTotales).toBe(35000);
+    expect(r.ganancia).toBe(33150);
+  });
+
+  test('un cierre versión 4 usa sus porcentajes guardados; uno versión 3 no descuenta', () => {
+    const base4 = { id: 's', date: '2026-12-16', actualCashNIO: 10000, totalCards: 20000, salesPedidosYa: 5000, formulaVersion: 4 } as CashShift;
+    expect(calculateShiftProfit(base4, []).ganancia).toBe(33150);
+    expect(calculateShiftProfit({ ...base4, comisionTarjetaPct: 4, comisionPedidosYaPct: 10 }, []).ganancia).toBe(33700);
+    expect(calculateShiftProfit({ ...base4, formulaVersion: 3 }, []).ganancia).toBe(35000);
+  });
+});
