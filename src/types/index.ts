@@ -347,6 +347,7 @@ export interface DailyEarningsSummary {
   netEarnings: number;
   tipsCollected: number;
   staffConsumption?: number; // consumo de colaboradores cargado a quincena (informativo)
+  comisiones?: number; // comisión de tarjetas + PedidosYa restada en la ganancia neta
   tipsDeducted?: number; // propina que se restó en la ganancia neta (entregada al personal)
   responsible: string;
   sourceShiftId?: string;

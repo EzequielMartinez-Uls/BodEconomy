@@ -7,6 +7,7 @@ import { AppState, DailyEarningsSummary, CashShift } from '../types';
 import { printOfficialActBN, printOfficialOpeningActBN, computeYesterdayEarningsSummary } from '../services/thermalPrint';
 import { exportDailyEarningsToExcel, exportMonthlyEarningsToExcel } from '../services/excelExport';
 import { PrintOfficialActModal } from './PrintOfficialActModal';
+const round2c = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
 import { getLocalTodayStr, addDaysToDateStr, extractLocalDateStr } from '../utils/dateUtils';
 import {
   TrendingUp,
@@ -330,12 +331,14 @@ export const DailyEarningsView: React.FC<Props> = ({
         item.totalGrossSales = profit.ventasTotales;
         item.netEarnings = profit.ganancia;
         item.tipsDeducted = profit.propinaEntregada;
+        item.comisiones = profit.comisiones;
       } else if (shift?.dailyNetProfit !== undefined && shift.dailyNetProfit !== null && shift.status === 'CLOSED') {
         item.netEarnings = gananciaRealGuardada(shift, Number(shift.dailyNetProfit));
+        item.comisiones = round2c(Number(shift.dailyNetProfit) - item.netEarnings);
       } else {
         item.tipsDeducted = item.tipsCollected || 0;
-        item.netEarnings = item.totalGrossSales - item.totalExpenses - item.tipsDeducted
-          - calcularComisiones(item.totalCards, item.pedidosYaSales, COMISION_TARJETA_PCT_DEFECTO, COMISION_PEDIDOSYA_PCT_DEFECTO).total;
+        item.comisiones = calcularComisiones(item.totalCards, item.pedidosYaSales, COMISION_TARJETA_PCT_DEFECTO, COMISION_PEDIDOSYA_PCT_DEFECTO).total;
+        item.netEarnings = item.totalGrossSales - item.totalExpenses - item.tipsDeducted - item.comisiones;
       }
     });
 
@@ -538,6 +541,7 @@ export const DailyEarningsView: React.FC<Props> = ({
       salesPedidosYa: day.pedidosYaSales,
       totalGross: day.totalGrossSales,
       netProfit: day.netEarnings,
+      comisiones: day.comisiones || 0,
       marginPercent,
       responsableCaja: day.responsible || state.activeAdminName,
       observacionesGeneral: undefined,
@@ -1809,7 +1813,7 @@ export const DailyEarningsView: React.FC<Props> = ({
                 C$ {activeDaySummary.netEarnings.toFixed(2)}
               </span>
               <span className="text-[11px] text-stone-500 font-medium mt-1 inline-block">
-                Utilidad calculada restando todos los gastos operativos del día
+                Utilidad real: restando los gastos del día y las comisiones de tarjetas y PedidosYa
               </span>
             </div>
 
@@ -1840,6 +1844,14 @@ export const DailyEarningsView: React.FC<Props> = ({
                   </span>
                 </div>
               )}
+              {(activeDaySummary.comisiones || 0) > 0 && (
+                <div className="flex justify-between py-2 border-b border-stone-100 text-stone-600">
+                  <span>(-) Comisiones (tarjetas y PedidosYa)</span>
+                  <span className="font-mono text-barro">
+                    - C$ {(activeDaySummary.comisiones || 0).toFixed(2)}
+                  </span>
+                </div>
+              )}
               {(() => {
                 // Si el cierre guardó una ganancia distinta (cierres viejos), se muestra la diferencia
                 // para que la suma del desglose siempre cuadre con la ganancia final.
@@ -1848,6 +1860,7 @@ export const DailyEarningsView: React.FC<Props> = ({
                   activeDaySummary.pettyCashExpenses -
                   activeDaySummary.transfersPaid -
                   (activeDaySummary.tipsDeducted || 0) -
+                  (activeDaySummary.comisiones || 0) -
                   activeDaySummary.netEarnings;
                 if (Math.abs(otros) < 0.01) return null;
                 return (
