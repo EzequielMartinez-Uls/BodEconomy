@@ -385,7 +385,9 @@ export function App() {
   // Sincronización en tiempo real con Supabase (Nube Interconectada PC + Móvil)
   useEffect(() => {
     // 1. Al iniciar, chequear catálogos oficiales de proveedores, categorías, nómina, incidencias y vajilla desde Supabase
-    fetchCloudCatalogs().then(({ vendors, categories, payrollEmployees, payrollHistory, payrollIncidents, tablewareItems, tablewareLosses }) => {
+    const cargarCatalogos = () => fetchCloudCatalogs().then(({ vendors, categories, payrollEmployees, payrollHistory, payrollIncidents, tablewareItems, tablewareLosses, fromCloud }) => {
+      // Si no se pudo leer la nube, se conservan los datos locales (nunca se pisan con los de fábrica)
+      if (fromCloud === false) return;
       setState((prev) => ({
         ...prev,
         vendorsList: vendors,
@@ -397,6 +399,21 @@ export function App() {
         tablewareLosses: Array.isArray(tablewareLosses) ? tablewareLosses : prev.tablewareLosses,
       }));
     }).catch(console.warn);
+    cargarCatalogos();
+
+    // Si el guardado de catálogos se bloquea (otra PC cambió algo o no hay conexión), se recarga la nube y se avisa
+    const handleCatalogsBlocked = (e: Event) => {
+      const detail = (e as CustomEvent).detail as { estado?: string; motivos?: string[] } | undefined;
+      if (detail?.estado === 'conflicto' || detail?.estado === 'sin-base') {
+        alert(
+          'No se guardó el cambio en los catálogos para no borrar datos de otra PC.\n' +
+          (detail.motivos || []).join('\n') +
+          '\n\nSe cargaron los datos actuales de la nube. Revisa y vuelve a hacer tu cambio.'
+        );
+        cargarCatalogos();
+      }
+    };
+    window.addEventListener('catalogs-blocked', handleCatalogsBlocked);
 
     // 2. Primera sincronización completa inmediata
     syncFromCloud(false);
@@ -674,6 +691,7 @@ export function App() {
       .subscribe();
 
     return () => {
+      window.removeEventListener('catalogs-blocked', handleCatalogsBlocked);
       window.removeEventListener('focus', handleFocus);
       window.removeEventListener('online', handleOnline);
       supabase.removeChannel(channel);
