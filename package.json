@@ -1,7 +1,7 @@
 {
   "name": "bodegon-control",
   "private": true,
-  "version": "1.0.72",
+  "version": "1.0.73",
   "description": "Bodegón Control: caja y cierre diario del Restaurante El Bodegón. Un producto de TEGA.",
   "author": {
     "name": "TEGA",

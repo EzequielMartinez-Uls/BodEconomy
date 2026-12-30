@@ -210,7 +210,7 @@ export const SettingsModal: React.FC<Props> = ({
       const defaults = [...DEFAULT_EXPENSE_CATEGORIES];
       onUpdateExpenseCategories?.(defaults);
       setIsSavingCatalog(true);
-      await syncCatalogsToCloud(currentVendors, defaults);
+      await syncCatalogsToCloud(currentVendors, defaults, undefined, undefined, undefined, undefined, undefined, { force: true });
       setIsSavingCatalog(false);
     }
   };

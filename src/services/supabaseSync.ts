@@ -3,6 +3,7 @@ import { createClient } from '@supabase/supabase-js';
 import { CashShift, PettyCashShift, PettyCashTransaction, ExpenseCategory, isOpeningPettyCashTx, VendorItem } from '../types';
 import { calculateSpecialPayrollRow } from '../types/payroll';
 import { getLocalTodayStr, getLocalDateTimeStr, extractLocalDateStr } from '../utils/dateUtils';
+import { evaluarGuardadoCatalogo } from './catalogGuard';
 import { DEFAULT_DENOMINATIONS_NIO, DEFAULT_DENOMINATIONS_USD, DEFAULT_VENDORS, DEFAULT_EXPENSE_CATEGORIES, DEFAULT_PAYROLL_EMPLOYEES, getDeletedPayrollNames, addDeletedPayrollName } from './storage';
 
 const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL || '';
@@ -1550,6 +1551,12 @@ export async function fetchFullCloudState(): Promise<{
 }
 
 /**
+ * Fecha (updatedAt) del catálogo en la nube la última vez que esta PC lo cargó o lo guardó.
+ * null = nunca se pudo leer la nube en esta sesión (entonces no se permite guardar).
+ */
+let catalogBaseline: string | null = null;
+
+/**
  * Consulta y sincroniza el catálogo de Proveedores y Categorías desde Supabase
  */
 export async function fetchCloudCatalogs(): Promise<{
@@ -1560,14 +1567,19 @@ export async function fetchCloudCatalogs(): Promise<{
   payrollIncidents?: import('../types/payroll').PayrollIncident[];
   tablewareItems?: import('../types').TablewareItem[];
   tablewareLosses?: import('../types').TablewareLoss[];
+  /** false = no se pudo leer la nube; los datos devueltos son de fábrica y NO deben pisar los locales */
+  fromCloud?: boolean;
 }> {
   try {
     // 1. Obtener registro de configuración del catálogo en Supabase
-    const { data: configRows } = await supabase
+    const { data: configRows, error: configError } = await supabase
       .from('jornadas_diarias')
       .select('id, observaciones')
       .eq('responsable', 'SYSTEM_CATALOGS')
       .limit(1);
+    // Sin internet o con error la librería no lanza: devuelve data null. Eso NO es "no hay catálogo":
+    // se usan los datos locales y se bloquea el guardado hasta poder leer la nube.
+    if (configError || !configRows) throw configError || new Error('No se pudo leer SYSTEM_CATALOGS');
 
     let cloudVendors: VendorItem[] = [];
     let cloudCategories: string[] = [];
@@ -1577,6 +1589,7 @@ export async function fetchCloudCatalogs(): Promise<{
     let cloudTablewareItems: import('../types').TablewareItem[] | undefined = undefined;
     let cloudTablewareLosses: import('../types').TablewareLoss[] | undefined = undefined;
 
+    if (configRows.length === 0) catalogBaseline = ''; // la fila aún no existe: el primer guardado la crea
     if (configRows && configRows.length > 0) {
       const obs = configRows[0].observaciones || '';
       const tag = '[SYSTEM_CATALOGS:';
@@ -1586,6 +1599,7 @@ export async function fetchCloudCatalogs(): Promise<{
         const jsonStr = obs.substring(start + tag.length, lastBracket);
         try {
           const parsed = JSON.parse(jsonStr);
+          catalogBaseline = typeof parsed.updatedAt === 'string' ? parsed.updatedAt : '';
           if (Array.isArray(parsed.vendors)) cloudVendors = parsed.vendors;
           if (Array.isArray(parsed.categories)) cloudCategories = parsed.categories;
           if (Array.isArray(parsed.payrollEmployees)) cloudPayrollEmployees = parsed.payrollEmployees;
@@ -1664,12 +1678,14 @@ export async function fetchCloudCatalogs(): Promise<{
       payrollIncidents: cloudPayrollIncidents,
       tablewareItems: cloudTablewareItems,
       tablewareLosses: cloudTablewareLosses,
+      fromCloud: true,
     };
   } catch (err) {
     console.warn('⚠️ Error al consultar catálogos en la nube (usando locales):', err);
     return {
       vendors: [...DEFAULT_VENDORS],
       categories: [...DEFAULT_EXPENSE_CATEGORIES],
+      fromCloud: false,
     };
   }
 }
@@ -1687,7 +1703,8 @@ export function syncCatalogsToCloud(
   payrollHistory?: import('../types/payroll').BiweeklyPayrollRecord[],
   payrollIncidents?: import('../types/payroll').PayrollIncident[],
   tablewareItems?: import('../types').TablewareItem[],
-  tablewareLosses?: import('../types').TablewareLoss[]
+  tablewareLosses?: import('../types').TablewareLoss[],
+  opts?: { force?: boolean }
 ): Promise<boolean> {
   const nextOp = catalogSyncQueue.catch(() => true).then(async () => {
     try {
@@ -1731,6 +1748,37 @@ export function syncCatalogsToCloud(
         deletedPayrollNames: mergedDeletedNames,
       };
 
+      // Protección: no pisar datos nuevos con una copia vieja, ni vaciar el catálogo sin avisar
+      const guard = evaluarGuardadoCatalogo(
+        catalogBaseline,
+        typeof prevParsed.updatedAt === 'string' ? prevParsed.updatedAt : undefined,
+        prevParsed,
+        payload,
+        !!(existing && existing.length > 0)
+      );
+      if (guard.estado === 'conflicto' || guard.estado === 'sin-base') {
+        console.warn('⛔ Guardado de catálogo bloqueado:', guard.estado, guard.motivos);
+        if (typeof window !== 'undefined') {
+          window.dispatchEvent(new CustomEvent('catalogs-blocked', { detail: guard }));
+        }
+        return false;
+      }
+      if (guard.estado === 'pregunta' && !(opts && opts.force)) {
+        const ok =
+          typeof window !== 'undefined' &&
+          typeof window.confirm === 'function' &&
+          window.confirm(
+            `Este guardado cambia mucho los catálogos:\n\n- ${guard.motivos.join('\n- ')}\n\n¿Seguro que quieres guardarlo?`
+          );
+        if (!ok) {
+          console.warn('⛔ Guardado de catálogo cancelado por protección:', guard.motivos);
+          if (typeof window !== 'undefined') {
+            window.dispatchEvent(new CustomEvent('catalogs-blocked', { detail: guard }));
+          }
+          return false;
+        }
+      }
+
       const obsString = `[SYSTEM_CATALOGS:${JSON.stringify(payload)}]`;
 
       if (existing && existing.length > 0) {
@@ -1761,6 +1809,7 @@ export function syncCatalogsToCloud(
         if (error) throw error;
       }
 
+      catalogBaseline = payload.updatedAt;
       console.log(`✅ Catálogo de ${payload.vendors.length} proveedores, ${payload.categories.length} categorías, nómina e incidencias guardado en Supabase.`);
       return true;
     } catch (err) {
