@@ -14,6 +14,15 @@ export interface PayrollEmployee {
   nss?: string; // Número de Seguro Social
   hireDate?: string; // Fecha de Ingreso (YYYY-MM-DD)
   reportedSalaryINSS?: number; // Salario base quincenal reportado al INSS (C$)
+  inssDeductionBiweekly?: number; // Deducción INSS fija por quincena (C$); si falta, 7% del salario declarado
+}
+
+/** Deducción INSS fija de un empleado: solo asegurados. Por defecto 7% (laboral) del salario declarado. */
+export function getFixedInssDeduction(emp: PayrollEmployee): number {
+  if (!emp.isInsuredINSS) return 0;
+  if (typeof emp.inssDeductionBiweekly === 'number') return emp.inssDeductionBiweekly;
+  const sal = emp.reportedSalaryINSS || emp.baseSalaryBiweekly || 0;
+  return parseFloat((sal * 0.07).toFixed(2));
 }
 
 export type IncidentType = 'VAJILLA_PERDIDA' | 'SERVICIO_RESTAURANTE' | 'PRESTAMO_ADELANTO' | 'OTRO';

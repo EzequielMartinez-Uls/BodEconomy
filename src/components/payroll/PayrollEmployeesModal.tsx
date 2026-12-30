@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { PayrollEmployee } from '../../types/payroll';
+import { PayrollEmployee, getFixedInssDeduction } from '../../types/payroll';
 import { Users, Plus, Trash2, Check, ShieldCheck, X } from 'lucide-react';
 
 interface Props {
@@ -83,6 +83,14 @@ export const PayrollEmployeesModal: React.FC<Props> = ({
     const val = parseFloat(salaryStr) || 0;
     setList((prev) =>
       prev.map((e) => (e.id === id ? { ...e, reportedSalaryINSS: val } : e))
+    );
+  };
+
+  const handleInssDeductionChange = (id: string, valStr: string) => {
+    setIsDirty(true);
+    const val = parseFloat(valStr);
+    setList((prev) =>
+      prev.map((e) => (e.id === id ? { ...e, inssDeductionBiweekly: isNaN(val) ? 0 : val } : e))
     );
   };
 
@@ -253,6 +261,7 @@ export const PayrollEmployeesModal: React.FC<Props> = ({
                   <th className="p-2 text-center w-36 border-r border-stone-300">Seguro INSS</th>
                   <th className="p-2 text-center w-28 border-r border-stone-300">No. NSS</th>
                   <th className="p-2 text-right w-32 border-r border-stone-300">Salario Decl. INSS</th>
+                  <th className="p-2 text-right w-32 border-r border-stone-300">Deducción INSS fija</th>
                   <th className="p-2 text-center w-28 border-r border-stone-300">Fecha Ingreso</th>
                   <th className="p-2 text-center w-14">Eliminar</th>
                 </tr>
@@ -337,6 +346,24 @@ export const PayrollEmployeesModal: React.FC<Props> = ({
                             step="0.01"
                             value={emp.reportedSalaryINSS ?? emp.baseSalaryBiweekly ?? ''}
                             onChange={(e) => handleReportedSalaryChange(emp.id, e.target.value)}
+                            className="w-20 text-right font-mono font-bold text-stone-950 bg-transparent outline-none text-xs"
+                          />
+                        </div>
+                      ) : (
+                        <span className="text-stone-400 text-[10px] font-mono block text-center">-</span>
+                      )}
+                    </td>
+
+                    {/* Deducción INSS fija por quincena (solo asegurados) */}
+                    <td className="p-1 text-right border-r border-stone-200">
+                      {emp.isInsuredINSS ? (
+                        <div className="flex items-center justify-end border border-stone-300 px-1.5 py-0.5 bg-white focus-within:border-stone-600">
+                          <span className="text-[9px] font-bold text-stone-800 mr-1">C$</span>
+                          <input
+                            type="number"
+                            step="0.01"
+                            value={getFixedInssDeduction(emp)}
+                            onChange={(e) => handleInssDeductionChange(emp.id, e.target.value)}
                             className="w-20 text-right font-mono font-bold text-stone-950 bg-transparent outline-none text-xs"
                           />
                         </div>
