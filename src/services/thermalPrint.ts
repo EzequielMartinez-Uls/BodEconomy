@@ -1574,6 +1574,7 @@ export interface OfficialActPrintData {
   totalGross: number;
   netProfit: number;
   marginPercent: number;
+  comisiones?: number; // comisión de tarjetas + PedidosYa ya restada de la ganancia
   responsableCaja: string;
   observacionesGeneral?: string;
   // Caja Chica & Egresos
@@ -1606,6 +1607,7 @@ export function printOfficialActBN(data: OfficialActPrintData): void {
       totalGross: totalGrossInput,
       netProfit,
       marginPercent,
+      comisiones = 0,
       responsableCaja,
       observacionesGeneral,
       fondoInicial,
@@ -2257,6 +2259,12 @@ export function printOfficialActBN(data: OfficialActPrintData): void {
                 <td class="text-right font-mono">- C$ ${tipsDeductedFromDrawer.toLocaleString('es-NI', { minimumFractionDigits: 2 })}</td>
               </tr>
               ` : ''}
+              ${comisiones > 0 ? `
+              <tr>
+                <td><strong>(-) Comisiones</strong> (tarjetas y PedidosYa)</td>
+                <td class="text-right font-mono">- C$ ${comisiones.toLocaleString('es-NI', { minimumFractionDigits: 2 })}</td>
+              </tr>
+              ` : ''}
               <tr class="highlight-row" style="font-size: 11px;">
                 <td><strong>(=) GANANCIA DEL DÍA</strong></td>
                 <td class="text-right font-mono font-bold">
@@ -2512,7 +2520,7 @@ export function computeYesterdayEarningsSummary(
   const margenPorcentaje =
     totalGenerado > 0 ? (gananciaNeta / totalGenerado) * 100 : 0;
 
-  if (yesterdayShift.formulaVersion === 2) {
+  if (yesterdayShift.formulaVersion === 2 || (yesterdayShift.formulaVersion || 0) >= 4) {
     const profit = calculateShiftProfit(yesterdayShift, state.pettyCashTransactions || []);
     return {
       cardsBAC,

@@ -124,6 +124,9 @@ export interface CashShift {
   otherIncomeNotes?: string; // Concepto / Detalle de otros ingresos
   loyversePaidOut?: number; // "Pagos y salidas" de Loyverse del día (se suman al efectivo contado)
   formulaVersion?: number; // 2 = ventas y ganancia con la fórmula única de utils/cashMath.ts
+  comisionTarjetaPct?: number; // % de comisión de tarjetas guardado en el cierre (formulaVersion 4+)
+  comisionPedidosYaPct?: number; // % de comisión de PedidosYa guardado en el cierre (formulaVersion 4+)
+  comisiones?: number; // C$ de comisión (tarjetas + PedidosYa) descontados de la ganancia de ese día
   totalGrossSales?: number; // Efectivo + Tarjetas + PedidosYa + Transferencias + Otros Ingresos
 
   // Propinas
@@ -344,6 +347,7 @@ export interface DailyEarningsSummary {
   netEarnings: number;
   tipsCollected: number;
   staffConsumption?: number; // consumo de colaboradores cargado a quincena (informativo)
+  comisiones?: number; // comisión de tarjetas + PedidosYa restada en la ganancia neta
   tipsDeducted?: number; // propina que se restó en la ganancia neta (entregada al personal)
   responsible: string;
   sourceShiftId?: string;

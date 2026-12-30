@@ -1,7 +1,7 @@
 import { TegaEnVivo } from './TegaTestigo';
 import { TegaTurno } from '../services/tegaBridge';
 import React, { useState, useRef } from 'react';
-import { calculateDayProfit, sumDayExpenses } from '../utils/cashMath';
+import { calculateDayProfit, sumDayExpenses, comisionesDelTurno } from '../utils/cashMath';
 import { AnimatedNumber } from './ui/AnimatedNumber';
 import { AppState, CashShift, DenominationsNIO, DenominationsUSD, PettyCashTransaction } from '../types';
 import {
@@ -372,6 +372,7 @@ export const GeneralCashView: React.FC<Props> = ({
         otrosIngresos: otherIncome,
         gastos: sumDayExpenses(state.pettyCashTransactions || [], editingShift.date),
         propinaEntregada: tipsPaidAmount,
+        ...comisionesDelTurno(editingShift),
       });
       totalGrossSales = profit.ventasTotales;
       dailyNetProfit = profit.ganancia;
